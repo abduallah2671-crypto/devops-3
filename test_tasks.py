@@ -4,8 +4,22 @@ import pytest
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import Select
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
 
 BASE = os.getenv('BASE_URL', 'http://localhost')
+
+
+def wait_for_navigation(browser, previous_page):
+    WebDriverWait(browser, 10).until(EC.staleness_of(previous_page))
+    WebDriverWait(browser, 10).until(
+        lambda driver: driver.execute_script('return document.readyState') == 'complete')
+
+
+def submit(browser, button):
+    previous_page = browser.find_element(By.TAG_NAME, 'html')
+    button.click()
+    wait_for_navigation(browser, previous_page)
 
 
 @pytest.fixture
@@ -28,17 +42,18 @@ def prefix(browser):
     browser.get(BASE + '/?q=' + value)
     task_ids = [row.get_attribute('data-id') for row in browser.find_elements(By.CSS_SELECTOR, 'article.task')]
     for task_id in task_ids:
+        previous_page = browser.find_element(By.TAG_NAME, 'html')
         browser.execute_script('''const f=document.createElement('form');
             f.method='post';f.action=arguments[0];document.body.appendChild(f);f.submit();''',
             '/tasks/' + task_id + '/delete')
-        browser.find_element(By.ID, 'add-form')
+        wait_for_navigation(browser, previous_page)
     # Cleanup only this test's UUID-prefixed data, including edited task names.
 
 
 def add(browser, title):
     field = browser.find_element(By.CSS_SELECTOR, '#add-form input')
     field.send_keys(title)
-    browser.find_element(By.CSS_SELECTOR, '#add-form button').click()
+    submit(browser, browser.find_element(By.CSS_SELECTOR, '#add-form button'))
 
 
 def row(browser, title):
@@ -50,7 +65,7 @@ def filter_tasks(browser, query, status='all'):
     field.clear()
     field.send_keys(query)
     Select(browser.find_element(By.NAME, 'status')).select_by_value(status)
-    browser.find_element(By.CSS_SELECTOR, '#filter-form button').click()
+    submit(browser, browser.find_element(By.CSS_SELECTOR, '#filter-form button'))
 
 
 def test_01_page_title(browser):
@@ -74,14 +89,14 @@ def test_04_persistence_after_refresh(browser, prefix):
 
 def test_05_complete_task(browser, prefix):
     add(browser, prefix)
-    row(browser, prefix).find_element(By.CSS_SELECTOR, 'form[action$="toggle"] button').click()
+    submit(browser, row(browser, prefix).find_element(By.CSS_SELECTOR, 'form[action$="toggle"] button'))
     assert row(browser, prefix).find_element(By.CLASS_NAME, 'badge').text == 'Completed'
 
 
 def test_06_reopen_task(browser, prefix):
     add(browser, prefix)
     for _ in range(2):
-        row(browser, prefix).find_element(By.CSS_SELECTOR, 'form[action$="toggle"] button').click()
+        submit(browser, row(browser, prefix).find_element(By.CSS_SELECTOR, 'form[action$="toggle"] button'))
     assert row(browser, prefix).find_element(By.CLASS_NAME, 'badge').text == 'Active'
 
 
@@ -90,13 +105,13 @@ def test_07_edit_task(browser, prefix):
     field = row(browser, prefix).find_element(By.CSS_SELECTOR, '.edit input')
     field.clear()
     field.send_keys(prefix + '-edited')
-    row(browser, prefix).find_element(By.CSS_SELECTOR, '.edit button').click()
+    submit(browser, row(browser, prefix).find_element(By.CSS_SELECTOR, '.edit button'))
     assert row(browser, prefix + '-edited').is_displayed()
 
 
 def test_08_delete_task(browser, prefix):
     add(browser, prefix)
-    row(browser, prefix).find_element(By.CSS_SELECTOR, 'form[action$="delete"] button').click()
+    submit(browser, row(browser, prefix).find_element(By.CSS_SELECTOR, 'form[action$="delete"] button'))
     filter_tasks(browser, prefix)
     assert browser.find_element(By.ID, 'empty').is_displayed()
 
@@ -116,14 +131,14 @@ def test_10_search_no_matches(browser, prefix):
 def test_11_active_filter(browser, prefix):
     add(browser, prefix + '-active')
     add(browser, prefix + '-done')
-    row(browser, prefix + '-done').find_element(By.CSS_SELECTOR, 'form[action$="toggle"] button').click()
+    submit(browser, row(browser, prefix + '-done').find_element(By.CSS_SELECTOR, 'form[action$="toggle"] button'))
     filter_tasks(browser, prefix, 'active')
     assert [x.text for x in browser.find_elements(By.CLASS_NAME, 'task-title')] == [prefix + '-active']
 
 
 def test_12_completed_filter(browser, prefix):
     add(browser, prefix)
-    row(browser, prefix).find_element(By.CSS_SELECTOR, 'form[action$="toggle"] button').click()
+    submit(browser, row(browser, prefix).find_element(By.CSS_SELECTOR, 'form[action$="toggle"] button'))
     filter_tasks(browser, prefix, 'done')
     assert row(browser, prefix).find_element(By.CLASS_NAME, 'badge').text == 'Completed'
 
