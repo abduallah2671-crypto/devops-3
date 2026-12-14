@@ -21,6 +21,10 @@ services:
       DATABASE_URL: postgresql://taskdesk:${POSTGRES_PASSWORD}@db:5432/taskdesk
     ports:
       - '${APP_PORT:-80}:8000'
+    networks:
+      default:
+        aliases:
+          - taskdesk.internal
     depends_on:
       db:
         condition: service_healthy
@@ -36,7 +40,7 @@ services:
       dockerfile: Dockerfile.tests
     profiles: [test]
     environment:
-      BASE_URL: http://app:8000
+      BASE_URL: http://taskdesk.internal:8000
     shm_size: 1gb
     volumes:
       - ./reports:/reports
