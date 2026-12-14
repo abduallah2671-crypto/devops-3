@@ -1,0 +1,11 @@
+FROM python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates wget \
+    && wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -O /tmp/chrome.deb \
+    && apt-get install -y --no-install-recommends /tmp/chrome.deb \
+    && rm /tmp/chrome.deb && rm -rf /var/lib/apt/lists/*
+WORKDIR /tests
+COPY requirements-test.txt .
+RUN pip install --no-cache-dir -r requirements-test.txt
+RUN python -c "from selenium.webdriver.common.selenium_manager import SeleniumManager; SeleniumManager().binary_paths(['--browser', 'chrome'])"
+COPY test_tasks.py .
+CMD ["pytest", "-v", "--junitxml=/reports/results.xml", "test_tasks.py"]

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Task Desk</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#eef3f8;color:#172b45;font:16px system-ui,sans-serif}
+    main{max-width:920px;margin:60px auto;padding:32px;background:white;border-radius:18px;box-shadow:0 12px 45px #213f6412}
+    small{color:#53718b;letter-spacing:2px}h1{font-size:42px;margin:12px 0}p{color:#617386}
+    form{display:flex;gap:10px;align-items:center;margin:14px 0}input,select,button{font:inherit;padding:11px;border:1px solid #cad5df;border-radius:8px}
+    input{min-width:0;flex:1}button{background:#205fce;color:white;cursor:pointer}button.secondary{background:#f2f5fa;color:#244465}
+    article{padding:18px 0;border-top:1px solid #e1e8ef}article.done .task-title{text-decoration:line-through;color:#728297}
+    .task-title{font-size:20px;overflow-wrap:anywhere}.actions{display:flex;flex-wrap:wrap;gap:8px}.actions form{margin:5px 0}.edit{flex:1}
+    .badge{font-size:12px;padding:4px 8px;background:#e8effa;border-radius:12px;margin-left:8px}
+    @media(max-width:650px){main{margin:12px;padding:18px}form{flex-wrap:wrap}h1{font-size:34px}}
+  </style>
+</head>
+<body><main>
+  <small>DEVOPS / ASSIGNMENT 3</small><h1>Task Desk</h1>
+  <p>A simple workspace for your next task. Saved in PostgreSQL.</p>
+  <form action="/tasks" method="post" id="add-form">
+    <input aria-label="New task" name="title" placeholder="What needs doing?" required maxlength="120">
+    <button type="submit">Add task</button>
+  </form>
+  <form action="/" method="get" id="filter-form">
+    <input aria-label="Search tasks" name="q" value="{{ search }}" placeholder="Search tasks">
+    <select aria-label="Task status" name="status">
+      {% for value,label in [('all','All tasks'),('active','Active'),('done','Completed')] %}
+      <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select><button type="submit" class="secondary">Filter</button>
+  </form>
+  <p id="count">{{ tasks|length }} task(s) shown</p>
+  <section aria-label="Tasks">
+  {% for id,title,done in tasks %}
+    <article data-id="{{ id }}" class="task {% if done %}done{% endif %}">
+      <strong class="task-title">{{ title }}</strong><span class="badge">{{ 'Completed' if done else 'Active' }}</span>
+      <div class="actions">
+        <form action="/tasks/{{ id }}/toggle" method="post"><button class="secondary">{{ 'Reopen' if done else 'Complete' }}</button></form>
+        <form action="/tasks/{{ id }}/edit" method="post" class="edit"><input aria-label="Edit task" name="title" value="{{ title }}" required maxlength="120"><button class="secondary">Save</button></form>
+        <form action="/tasks/{{ id }}/delete" method="post"><button class="secondary">Delete</button></form>
+      </div>
+    </article>
+  {% else %}<p id="empty">No tasks found. Add a task to get started.</p>{% endfor %}
+  </section>
+</main></body></html>
